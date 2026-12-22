@@ -1,5 +1,16 @@
 ﻿AddonId: SplashAddonS
 Packages:
+  - Version: 1.2.0
+    RequiredApiVersion: 6.12.0
+    ReleaseDate: 2026-12-22
+    PackageUrl: https://github.com/artzox/Playnite-Splash-Addon/releases/download/1.2.0/SplashAddonS_1_2_0.pext
+    Changelog:
+      - Switches to the game automatically when its window appears
+      - Right-click menu with settings for each game
+      - Circle / B, Esc or a mouse click closes the splash screen early
+      - Optional delay after the game appears
+      - Optional splash screen when a game closes
+      - Large backgrounds load faster
   - Version: 1.0.2
     RequiredApiVersion: 6.12.0
     ReleaseDate: 2025-08-31
