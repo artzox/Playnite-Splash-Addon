@@ -73,3 +73,18 @@ The add-on only reads the controller, so Playnite and the game receive the same 
 ## Requirements
 
 Playnite 10 with SDK 6.12 or newer.
+
+## Contributions
+
+Splash Addon is made by [Artzox](https://github.com/artzox). Several features in 1.2.0 are based on ideas from forks of this add-on. Thank you to their authors:
+
+| Feature | Idea from |
+|---|---|
+| Per-game settings in the right-click menu | [Ad1Bb](https://github.com/Ad1Bb), [Splash Plus](https://github.com/Ad1Bb/Splash-Plus) |
+| Delay after the game appears | [Ad1Bb](https://github.com/Ad1Bb), [Splash Plus](https://github.com/Ad1Bb/Splash-Plus) |
+| List of programs that are never the game | [Ad1Bb](https://github.com/Ad1Bb), [Splash Plus](https://github.com/Ad1Bb/Splash-Plus) |
+| Reading Circle / B directly from the controller, and closing with Esc or a click | [Ad1Bb](https://github.com/Ad1Bb), [Splash Plus](https://github.com/Ad1Bb/Splash-Plus) |
+| Loading large artwork in the background | [Ad1Bb](https://github.com/Ad1Bb), [Splash Plus](https://github.com/Ad1Bb/Splash-Plus) |
+| Splash screen when a game closes | [EvoShot](https://github.com/EvoShot), [VibeSplash](https://github.com/EvoShot/Playnite-Splash-Addon-VibeSplash) |
+
+These features were written anew for Splash Addon rather than copied from the forks.
