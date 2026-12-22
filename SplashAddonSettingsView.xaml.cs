@@ -1,5 +1,6 @@
 ﻿// SplashAddonSettingsView.xaml.cs
 using System;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -11,6 +12,24 @@ namespace SplashAddon
         public SplashAddonSettingsView()
         {
             InitializeComponent();
+        }
+
+        private async void CheckControllers_Click(object sender, RoutedEventArgs e)
+        {
+            if (!(DataContext is SplashAddonSettings settings))
+            {
+                return;
+            }
+
+            try
+            {
+                var lines = await Task.Run(() => GuideButtonReader.CheckControllers());
+                settings.ControllerStatus = lines.Count == 0 ? "No controller found." : string.Join(Environment.NewLine, lines);
+            }
+            catch (Exception ex)
+            {
+                settings.ControllerStatus = "The check failed: " + ex.Message;
+            }
         }
 
         private void ExcludedIdsTextBox_KeyDown(object sender, KeyEventArgs e)

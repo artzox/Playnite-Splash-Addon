@@ -71,6 +71,19 @@ namespace SplashAddon
             }
         }
 
+        /// <summary>Like <see cref="ReadButtons"/>, with the Guide button as 0x0400.</summary>
+        internal static ushort? ReadButtonsWithGuide(int slot)
+        {
+            try
+            {
+                return XInputGetStateEx(slot, out var state) == 0 ? state.Buttons : (ushort?)null;
+            }
+            catch (Exception e) when (e is DllNotFoundException || e is EntryPointNotFoundException)
+            {
+                return null;
+            }
+        }
+
         [StructLayout(LayoutKind.Sequential)]
         private struct XInputState
         {
@@ -86,5 +99,9 @@ namespace SplashAddon
 
         [DllImport("xinput1_4.dll")]
         private static extern int XInputGetState(int slot, out XInputState state);
+
+        // Windows leaves the Guide button out of XInputGetState. This function has no name, only a number.
+        [DllImport("xinput1_4.dll", EntryPoint = "#100")]
+        private static extern int XInputGetStateEx(int slot, out XInputState state);
     }
 }

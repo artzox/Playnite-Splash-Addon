@@ -164,7 +164,16 @@ namespace SplashAddon
         }
 
         /// <summary>Windows of the game, largest first.</summary>
-        private List<IntPtr> FindGameWindows()
+        public List<IntPtr> FindGameWindows()
+        {
+            // Called from the watcher's thread and, for the PS / Guide button, from others.
+            lock (tree)
+            {
+                return FindGameWindowsLocked();
+            }
+        }
+
+        private List<IntPtr> FindGameWindowsLocked()
         {
             var parents = NativeMethods.ParentMap();
             ExtendTree(parents);
@@ -258,7 +267,7 @@ namespace SplashAddon
         }
 
         /// <summary>Store games are drawn inside a frame owned by ApplicationFrameHost; the game owns the inner window.</summary>
-        private static int WindowProcess(IntPtr hWnd)
+        internal static int WindowProcess(IntPtr hWnd)
         {
             NativeMethods.GetWindowThreadProcessId(hWnd, out var pid);
             if (NativeMethods.ClassName(hWnd) == "ApplicationFrameWindow")
@@ -280,19 +289,27 @@ namespace SplashAddon
             return (int)pid;
         }
 
-        private static IntPtr ForegroundRoot()
+        internal static IntPtr ForegroundRoot()
         {
             var foreground = NativeMethods.GetForegroundWindow();
             return foreground == IntPtr.Zero ? foreground : NativeMethods.GetAncestor(foreground, NativeMethods.GA_ROOT);
         }
 
-        private static bool Activate(IntPtr hWnd)
+        internal static bool Activate(IntPtr hWnd)
         {
             if (NativeMethods.IsIconic(hWnd))
             {
                 NativeMethods.ShowWindowAsync(hWnd, NativeMethods.SW_RESTORE);
             }
 
+            NativeMethods.SetForegroundWindow(hWnd);
+            if (GotFocus(hWnd))
+            {
+                return true;
+            }
+
+            // Windows only lets the program that got the last input change the foreground, so send an input that does nothing.
+            NativeMethods.SendEmptyInput();
             NativeMethods.SetForegroundWindow(hWnd);
             if (GotFocus(hWnd))
             {

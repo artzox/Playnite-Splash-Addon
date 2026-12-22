@@ -11,6 +11,7 @@ Works in Desktop and Fullscreen mode.
 - **Waits for slow games.** The splash can stay up past its duration until the game's window appears.
 - **Flexible timing.** Set one duration for everything, or different ones per platform and per game.
 - **Delay for black screens and intros.** Keep the splash up for a set number of seconds after the game appears.
+- **Switch with the PS / Guide button** (optional). One press goes from the game to Playnite, another one goes back.
 - **Per-game settings** in the right-click menu.
 - **Splash when a game closes** (optional), to cover the way back to Playnite.
 - **Close it early** with Circle / B on a controller, Esc or a mouse click. This only hides the splash. The game keeps starting.
@@ -42,6 +43,10 @@ Open the add-on settings in Playnite and select **Splash Addon**.
 | Programs that are never the game | Empty | Launchers to ignore, one per line, such as `launcher.exe`. |
 | Games to leave alone | Empty | Games that are not switched to automatically. |
 | Show the splash screen again when a game closes | Off | Shows the splash for a few seconds after you quit a game. Skipped when another game is starting or running, and after sessions shorter than 15 seconds. |
+| Switch between the game and Playnite with the PS / Guide button | Off | See [below](#switching-with-the-ps--guide-button). |
+| Use a PlayStation controller in Playnite only while it has no virtual copy | On | For DS4Windows. Prevents double input, and keeps the controller working in Playnite when a game uses it directly or Playnite misses that it was reconnected. Only active together with the setting above. |
+| Pause the game while Playnite is in front | Off | For games that still react to the controller in the background. Works after switching with the PS / Guide button. Not for online games. A game that minimizes itself is not paused. |
+| Keyboard key that does the same | Empty | A key such as `Pause` that counts as the PS / Guide button. |
 | Use platform-specific timers | Off | Sets a duration for up to 10 platforms. |
 | Game-Specific Durations | Empty | One `DatabaseID:Seconds` per line. |
 | Excluded Game IDs | Empty | Games that never show the splash. |
@@ -57,6 +62,16 @@ Right-click a game, or several at once, and open **Splash Addon** to:
 - set the duration
 - set the delay after the game appears
 
+## Switching with the PS / Guide button
+
+Turn on *Switch between the game and Playnite with the PS / Guide button* in the settings. It works from the next game you start, in Desktop and Fullscreen mode. A short press goes to Playnite, another one back to the game. A press during the splash screen goes to Playnite. Long presses and presses together with another button are ignored.
+
+The button is read from Xbox-style controllers, from DualSense and DualShock 4 controllers over USB and Bluetooth, and from the virtual controllers DS4Windows creates.
+
+**Check controllers** in the settings shows which controllers can be read. If a DualSense is listed as hidden, add `Playnite.FullscreenApp.exe` and `Playnite.DesktopApp.exe` to the applications list in HidHide. If that isn't possible, let DS4Windows press a keyboard key with the PS button, and enter that key in the settings.
+
+Other programs react to the same button. If they get in the way, turn off the Guide button in Steam (Settings > Controller) and in Xbox Game Bar (Windows Settings > Gaming). Playnite's own *Guide button focuses Playnite* is not needed any more.
+
 ## Controllers
 
 Circle / B is read from Xbox-style (XInput) controllers, and from any controller through Playnite while Playnite reports its buttons. A PlayStation controller also works through a tool such as DS4Windows. If that tool switches the controller to native DualSense mode for a game, the button may stop closing the splash, but the splash still closes by itself.
@@ -68,6 +83,7 @@ The add-on only reads the controller, so Playnite and the game receive the same 
 - **The wrong window comes to the front.** Add that program under *Programs that are never the game*, or turn automatic switching off for that game.
 - **The splash closes while the screen is still black.** Set a delay after the game appears for that game.
 - **The splash covers a login or update window.** Close it with Circle / B, Esc or a click.
+- **The PS / Guide button does nothing.** Use *Check controllers* in the settings. Games that run as administrator can block the switch unless Playnite also runs as administrator.
 - **The game doesn't come to the front.** Open an [issue](https://github.com/artzox/Playnite-Splash-Addon/issues) and attach `extensions.log` from Playnite's data folder. Check it for personal details first.
 
 ## Requirements

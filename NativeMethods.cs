@@ -37,12 +37,29 @@ namespace SplashAddon
             [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string szExeFile;
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        private struct INPUT
+        {
+            public uint Type;
+            public MOUSEINPUT Mouse;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MOUSEINPUT
+        {
+            public int X, Y;
+            public uint Data, Flags, Time;
+            public UIntPtr ExtraInfo;
+        }
+
         [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc proc, IntPtr lParam);
         [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr parent, EnumWindowsProc proc, IntPtr lParam);
         [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr hWnd);
         [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
+        [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr hWnd);
         [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
         [DllImport("user32.dll")] public static extern bool IsHungAppWindow(IntPtr hWnd);
+        [DllImport("user32.dll")] private static extern IntPtr SendMessageTimeoutW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam, uint flags, uint timeoutMs, out IntPtr result);
         [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int cmd);
         [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
         [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr hWnd);
@@ -53,6 +70,7 @@ namespace SplashAddon
         [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
         [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
         [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint from, uint to, bool attach);
+        [DllImport("user32.dll")] private static extern uint SendInput(uint count, INPUT[] inputs, int size);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr hWnd, StringBuilder name, int max);
         [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
         [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr hWnd, int attr, out int value, int size);
@@ -68,6 +86,25 @@ namespace SplashAddon
             var sb = new StringBuilder(256);
             GetClassName(hWnd, sb, sb.Capacity);
             return sb.ToString();
+        }
+
+        /// <summary>A mouse movement of zero pixels. Type 0 is the mouse, whose data is also the largest INPUT variant.</summary>
+        public static void SendEmptyInput()
+        {
+            SendInput(1, new INPUT[1], Marshal.SizeOf(typeof(INPUT)));
+        }
+
+        /// <summary>The desktop and the taskbar.</summary>
+        /// <summary>Whether the window's program has handled everything sent to it so far.</summary>
+        public static bool Answers(IntPtr hWnd, uint timeoutMs)
+        {
+            return SendMessageTimeoutW(hWnd, 0, IntPtr.Zero, IntPtr.Zero, 0, timeoutMs, out _) != IntPtr.Zero;
+        }
+
+        public static bool IsShellWindow(IntPtr hWnd)
+        {
+            var name = ClassName(hWnd);
+            return name == "Progman" || name == "WorkerW" || name == "Shell_TrayWnd";
         }
 
         /// <summary>Cloaked windows count as visible for Windows but are not on screen (suspended store apps).</summary>

@@ -36,6 +36,11 @@ namespace SplashAddon
         private Dictionary<string, int> _gameSpecificReadyDelays = new Dictionary<string, int>();
         private bool _showSplashOnGameClose = false;
         private int _closeSplashDuration = 5;
+        private bool _switchWithGuideButton = false;
+        private string _switchKey = string.Empty;
+        private bool _chooseController = true;
+        private bool _pauseGameInPlaynite = false;
+        private string _controllerStatus = string.Empty;
 
         // Private fields for logo size
         private int _logoSize = 300;
@@ -106,6 +111,22 @@ namespace SplashAddon
 
         [JsonProperty("CloseSplashDuration")]
         public int CloseSplashDuration { get => _closeSplashDuration; set => SetValue(ref _closeSplashDuration, value); }
+
+        [JsonProperty("SwitchWithGuideButton")]
+        public bool SwitchWithGuideButton { get => _switchWithGuideButton; set => SetValue(ref _switchWithGuideButton, value); }
+
+        [JsonProperty("SwitchKey")]
+        public string SwitchKey { get => _switchKey; set => SetValue(ref _switchKey, value); }
+
+        [JsonProperty("ChooseController")]
+        public bool ChooseController { get => _chooseController; set => SetValue(ref _chooseController, value); }
+
+        [JsonProperty("PauseGameInPlaynite")]
+        public bool PauseGameInPlaynite { get => _pauseGameInPlaynite; set => SetValue(ref _pauseGameInPlaynite, value); }
+
+        /// <summary>Result of the "Check controllers" button.</summary>
+        [JsonIgnore]
+        public string ControllerStatus { get => _controllerStatus; set => SetValue(ref _controllerStatus, value); }
 
         // Mapped property for logo size
         [JsonProperty("LogoSize")]
@@ -358,6 +379,10 @@ namespace SplashAddon
             if (CloseSplashDuration <= 0)
             {
                 errors.Add("Duration of the splash screen after a game closes must be greater than 0.");
+            }
+            if (!string.IsNullOrWhiteSpace(SwitchKey) && GuideButtonReader.ParseKey(SwitchKey) == null)
+            {
+                errors.Add($"There is no key named '{SwitchKey}'. Use a name such as Pause, Scroll or F9.");
             }
             if (LogoSize < 0)
             {

@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -64,13 +65,16 @@ namespace SplashAddon
         public override void OnApplicationStopped(OnApplicationStoppedEventArgs args)
         {
             StopWatching();
+            StopGuideReader();
+            _controllerTimer?.Stop();
             SavePluginSettings(_settings);
             base.OnApplicationStopped(args);
         }
 
         public override void OnGameStarting(OnGameStartingEventArgs args)
         {
-            // Another game is being launched: the previous one must not take focus any more.
+            // Another game is being launched: the previous one must not take focus any more, and has to run to be closed.
+            ResumeGame();
             StopWatching();
             CloseSplash();
             _launchedGameId = args.Game.Id;
@@ -104,6 +108,7 @@ namespace SplashAddon
         public override void OnGameStopped(OnGameStoppedEventArgs args)
         {
             EndLaunch(args.Game);
+            RemoveRunningGame(args.Game);
 
             // Some launchers end at once while the real game keeps running, so a very short session is not a closed game.
             if (_settings.ShowSplashOnGameClose
@@ -117,6 +122,11 @@ namespace SplashAddon
 
         public override void OnControllerButtonStateChanged(OnControllerButtonStateChangedArgs args)
         {
+            if (args.Button == ControllerInput.Guide && _guideReader != null)
+            {
+                _guideReader.PlayniteGuide = args.State == ControllerInputState.Pressed;
+            }
+
             if (args.State != ControllerInputState.Pressed)
             {
                 return;
@@ -125,6 +135,11 @@ namespace SplashAddon
             // The PS / Guide button means the user wants Playnite, so stop bringing the game to the front.
             if (args.Button == ControllerInput.Guide)
             {
+                if (_splashWindow != null)
+                {
+                    Interlocked.Exchange(ref _splashDismissedAt, DateTime.UtcNow.Ticks);
+                }
+
                 StopWatching();
                 CloseSplash();
             }
@@ -147,11 +162,6 @@ namespace SplashAddon
         private void StartWatching(Game game, int processId)
         {
             StopWatching();
-            if (!IsAutoSwitchEnabled(game))
-            {
-                return;
-            }
-
             var options = new WatchOptions
             {
                 ProcessId = processId,
@@ -159,7 +169,6 @@ namespace SplashAddon
                 IgnoredProcesses = _settings.IgnoredProcesses
             };
 
-            Logger.Info($"Waiting for the window of {game.Name}, process {options.ProcessId}, folder {options.InstallDirectory}");
             GameWindowWatcher watcher = null;
             watcher = new GameWindowWatcher(
                 options,
@@ -171,6 +180,13 @@ namespace SplashAddon
                         OnGameInFront();
                     }
                 })));
+            AddRunningGame(game, watcher);
+            if (!IsAutoSwitchEnabled(game))
+            {
+                return;
+            }
+
+            Logger.Info($"Waiting for the window of {game.Name}, process {options.ProcessId}, folder {options.InstallDirectory}");
             _watcher = watcher;
             watcher.Start();
         }

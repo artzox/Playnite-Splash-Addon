@@ -53,7 +53,17 @@
     <Reference Include="WindowsBase" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="ActivityGuard.cs" />
+    <Compile Include="ControllerChooser.cs" />
+    <Compile Include="DialogFocus.cs" />
     <Compile Include="GameWindowWatcher.cs" />
+    <Compile Include="GuideButtonReader.cs" />
+    <Compile Include="PausedGame.cs" />
+    <Compile Include="PlayniteApp.cs" />
+    <Compile Include="PlayniteFeeder.cs" />
+    <Compile Include="PressDetector.cs" />
+    <Compile Include="SonyHidReader.cs" />
+    <Compile Include="SplashAddonSwitching.cs" />
     <Compile Include="NativeMethods.cs" />
     <Compile Include="SplashAddon.cs" />
     <Compile Include="SplashAddonMenu.cs" />
