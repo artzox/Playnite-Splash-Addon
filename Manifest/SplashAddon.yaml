@@ -1,5 +1,18 @@
 ﻿AddonId: SplashAddonS
 Packages:
+  - Version: 1.3.6
+    RequiredApiVersion: 6.12.0
+    ReleaseDate: 2026-12-22
+    PackageUrl: https://github.com/artzox/Playnite-Splash-Addon/releases/download/1.3.6/SplashAddonS_1_3_6.pext
+    Changelog:
+      - Optional switching between the game and Playnite with the PS / Guide button, also with a native DualSense
+      - Check in the settings for which controllers can be read
+      - With DS4Windows, Playnite uses either the PlayStation controller or its virtual copy, never both
+      - Optional pause of the game while Playnite is in front
+      - Menus and the on-screen keyboard in Fullscreen mode keep working when a game closes behind them
+      - The PlayStation controller keeps working in Fullscreen mode when Playnite misses that it was reconnected
+      - Going back to older games in exclusive fullscreen mode is more reliable
+      - Bringing the game to the front is more reliable
   - Version: 1.2.0
     RequiredApiVersion: 6.12.0
     ReleaseDate: 2026-12-22
