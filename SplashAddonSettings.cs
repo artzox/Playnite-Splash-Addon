@@ -26,6 +26,17 @@ namespace SplashAddon
         private Dictionary<string, int> _gameSpecificDurations = new Dictionary<string, int>();
         private bool _useGameStartedTimer = false;
 
+        private bool _autoSwitchToGame = true;
+        private bool _waitForGameWindow = true;
+        private int _maxExtraWaitSeconds = 60;
+        private bool _closeSplashWhenGameReady = false;
+        private List<string> _noAutoSwitchGameIds = new List<string>();
+        private List<string> _ignoredProcesses = new List<string>();
+        private int _gameReadyDelaySeconds = 0;
+        private Dictionary<string, int> _gameSpecificReadyDelays = new Dictionary<string, int>();
+        private bool _showSplashOnGameClose = false;
+        private int _closeSplashDuration = 5;
+
         // Private fields for logo size
         private int _logoSize = 300;
 
@@ -65,6 +76,36 @@ namespace SplashAddon
 
         [JsonProperty("UseGameStartedTimer")]
         public bool UseGameStartedTimer { get => _useGameStartedTimer; set => SetValue(ref _useGameStartedTimer, value); }
+
+        [JsonProperty("AutoSwitchToGame")]
+        public bool AutoSwitchToGame { get => _autoSwitchToGame; set => SetValue(ref _autoSwitchToGame, value); }
+
+        [JsonProperty("WaitForGameWindow")]
+        public bool WaitForGameWindow { get => _waitForGameWindow; set => SetValue(ref _waitForGameWindow, value); }
+
+        [JsonProperty("MaxExtraWaitSeconds")]
+        public int MaxExtraWaitSeconds { get => _maxExtraWaitSeconds; set => SetValue(ref _maxExtraWaitSeconds, value); }
+
+        [JsonProperty("CloseSplashWhenGameReady")]
+        public bool CloseSplashWhenGameReady { get => _closeSplashWhenGameReady; set => SetValue(ref _closeSplashWhenGameReady, value); }
+
+        [JsonProperty("NoAutoSwitchGameIds")]
+        public List<string> NoAutoSwitchGameIds { get => _noAutoSwitchGameIds; set => SetValue(ref _noAutoSwitchGameIds, value); }
+
+        [JsonProperty("IgnoredProcesses")]
+        public List<string> IgnoredProcesses { get => _ignoredProcesses; set => SetValue(ref _ignoredProcesses, value); }
+
+        [JsonProperty("GameReadyDelaySeconds")]
+        public int GameReadyDelaySeconds { get => _gameReadyDelaySeconds; set => SetValue(ref _gameReadyDelaySeconds, value); }
+
+        [JsonProperty("GameSpecificReadyDelays")]
+        public Dictionary<string, int> GameSpecificReadyDelays { get => _gameSpecificReadyDelays; set => SetValue(ref _gameSpecificReadyDelays, value); }
+
+        [JsonProperty("ShowSplashOnGameClose")]
+        public bool ShowSplashOnGameClose { get => _showSplashOnGameClose; set => SetValue(ref _showSplashOnGameClose, value); }
+
+        [JsonProperty("CloseSplashDuration")]
+        public int CloseSplashDuration { get => _closeSplashDuration; set => SetValue(ref _closeSplashDuration, value); }
 
         // Mapped property for logo size
         [JsonProperty("LogoSize")]
@@ -118,14 +159,47 @@ namespace SplashAddon
             get => string.Join(Environment.NewLine, ExcludedGameIds ?? new List<string>());
             set
             {
-                var ids = value?.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
-                                 ?.Select(id => id.Trim())
-                                 ?.Where(id => !string.IsNullOrEmpty(id))
-                                 ?.Distinct()
-                                 ?.ToList() ?? new List<string>();
-                ExcludedGameIds = ids;
+                ExcludedGameIds = ParseLines(value);
                 OnPropertyChanged(nameof(ExcludedGameIdsText));
             }
+        }
+
+        [JsonIgnore]
+        public string NoAutoSwitchGameIdsText
+        {
+            get => string.Join(Environment.NewLine, NoAutoSwitchGameIds ?? new List<string>());
+            set
+            {
+                NoAutoSwitchGameIds = ParseLines(value);
+                OnPropertyChanged(nameof(NoAutoSwitchGameIdsText));
+            }
+        }
+
+        [JsonIgnore]
+        public string IgnoredProcessesText
+        {
+            get => string.Join(Environment.NewLine, IgnoredProcesses ?? new List<string>());
+            set
+            {
+                IgnoredProcesses = ParseLines(value)
+                    .Select(name => name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? name.Substring(0, name.Length - 4) : name)
+                    .ToList();
+                OnPropertyChanged(nameof(IgnoredProcessesText));
+            }
+        }
+
+        public int GetGameReadyDelay(string gameId)
+        {
+            return GameSpecificReadyDelays.TryGetValue(gameId, out var seconds) ? seconds : GameReadyDelaySeconds;
+        }
+
+        private static List<string> ParseLines(string text)
+        {
+            return text?.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                       .Select(id => id.Trim())
+                       .Where(id => !string.IsNullOrEmpty(id))
+                       .Distinct()
+                       .ToList() ?? new List<string>();
         }
 
         [JsonIgnore]
@@ -272,6 +346,18 @@ namespace SplashAddon
             if (SplashScreenDuration <= 0)
             {
                 errors.Add("Splash Screen Duration must be greater than 0.");
+            }
+            if (MaxExtraWaitSeconds < 0)
+            {
+                errors.Add("Extra waiting time must be greater than or equal to 0.");
+            }
+            if (GameReadyDelaySeconds < 0)
+            {
+                errors.Add("Delay after the game appears must be greater than or equal to 0.");
+            }
+            if (CloseSplashDuration <= 0)
+            {
+                errors.Add("Duration of the splash screen after a game closes must be greater than 0.");
             }
             if (LogoSize < 0)
             {

@@ -1,7 +1,7 @@
 ﻿Id: SplashAddonS
 Name: Splash Addon
 Author: Artzox
-Version: 1.0.2
+Version: 1.2.0
 Module: SplashAddon.dll
 Type: GenericPlugin
 EntryPoint: SplashAddon.SplashAddonPlugin

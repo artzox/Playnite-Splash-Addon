@@ -7,9 +7,11 @@ using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Newtonsoft.Json;
 using Playnite.SDK;
 using Playnite.SDK.Events;
@@ -18,11 +20,23 @@ using Playnite.SDK.Plugins;
 
 namespace SplashAddon
 {
-    public class SplashAddonPlugin : GenericPlugin
+    public partial class SplashAddonPlugin : GenericPlugin
     {
+        private const ulong MinSessionSecondsForCloseSplash = 15;
+        private const double InputGraceSeconds = 0.75;
         private static readonly ILogger Logger = LogManager.GetLogger();
         private SplashAddonSettings _settings;
         private DateTime _gameStartTimestamp;
+
+        // State of the current launch. Only used on the UI thread.
+        private Window _splashWindow;
+        private DispatcherTimer _splashTimer;
+        private GameWindowWatcher _watcher;
+        private Guid _launchedGameId;
+        private bool _durationElapsed;
+        private bool _gameReady;
+        private DispatcherTimer _readyTimer;
+        private DispatcherTimer _inputTimer;
 
         public override Guid Id { get; } = Guid.Parse("550e8400-e29b-41d4-a716-446655440000");
 
@@ -49,22 +63,25 @@ namespace SplashAddon
 
         public override void OnApplicationStopped(OnApplicationStoppedEventArgs args)
         {
+            StopWatching();
             SavePluginSettings(_settings);
             base.OnApplicationStopped(args);
         }
 
         public override void OnGameStarting(OnGameStartingEventArgs args)
         {
+            // Another game is being launched: the previous one must not take focus any more.
+            StopWatching();
+            CloseSplash();
+            _launchedGameId = args.Game.Id;
+            _durationElapsed = false;
+            _gameReady = false;
             _gameStartTimestamp = DateTime.Now;
-            if (_settings.UseGameStartedTimer)
+
+            // With UseGameStartedTimer, OnGameStarted starts the timer
+            if (ShowSplashScreen(args.Game, true) && !_settings.UseGameStartedTimer)
             {
-                // Show splash screen, but let OnGameStarted handle the timer
-                ShowSplashScreen(args.Game, 0, false);
-            }
-            else
-            {
-                // Show splash screen with its own timer
-                ShowSplashScreen(args.Game, _settings.GetDurationForGame(args.Game.Id.ToString(), args.Game.Platforms?.FirstOrDefault()?.Name ?? string.Empty), true);
+                StartDurationTimer(TimeSpan.FromSeconds(GetDuration(args.Game)));
             }
         }
 
@@ -73,105 +90,271 @@ namespace SplashAddon
             if (_settings.UseGameStartedTimer)
             {
                 TimeSpan elapsed = DateTime.Now - _gameStartTimestamp;
-                int remainingDuration = _settings.GetDurationForGame(args.Game.Id.ToString(), args.Game.Platforms?.FirstOrDefault()?.Name ?? string.Empty) - (int)elapsed.TotalSeconds;
+                StartDurationTimer(TimeSpan.FromSeconds(GetDuration(args.Game)) - elapsed);
+            }
 
-                if (remainingDuration > 0)
-                {
-                    // This will find the active splash window and set its close timer
-                    SetCloseTimer(remainingDuration);
-                }
-                else
-                {
-                    // If the time has already passed, close the window immediately
-                    SetCloseTimer(0);
-                }
+            StartWatching(args.Game, args.StartedProcessId);
+        }
+
+        public override void OnGameStartupCancelled(OnGameStartupCancelledEventArgs args)
+        {
+            EndLaunch(args.Game);
+        }
+
+        public override void OnGameStopped(OnGameStoppedEventArgs args)
+        {
+            EndLaunch(args.Game);
+
+            // Some launchers end at once while the real game keeps running, so a very short session is not a closed game.
+            if (_settings.ShowSplashOnGameClose
+                && args.ElapsedSeconds >= MinSessionSecondsForCloseSplash
+                && !PlayniteApi.Database.Games.Any(g => g.Id != args.Game.Id && (g.IsLaunching || g.IsRunning))
+                && ShowSplashScreen(args.Game, false))
+            {
+                StartTimer(TimeSpan.FromSeconds(Math.Max(_settings.CloseSplashDuration, 1)), CloseSplash);
             }
         }
 
-        private void SetCloseTimer(int durationInSeconds)
+        public override void OnControllerButtonStateChanged(OnControllerButtonStateChangedArgs args)
         {
-            Application.Current.Dispatcher.Invoke(() =>
-            {
-                var splashWindow = Application.Current.Windows.OfType<Window>().FirstOrDefault(w => w.Title == "SplashAddonSplashScreen");
-                if (splashWindow == null) return;
-
-                var closeTimer = new System.Windows.Threading.DispatcherTimer
-                {
-                    Interval = TimeSpan.FromSeconds(durationInSeconds)
-                };
-
-                closeTimer.Tick += (s, e) =>
-                {
-                    closeTimer.Stop();
-                    var fadeOut = new DoubleAnimation
-                    {
-                        From = 1,
-                        To = 0,
-                        Duration = TimeSpan.FromSeconds(1)
-                    };
-                    Storyboard.SetTarget(fadeOut, splashWindow);
-                    Storyboard.SetTargetProperty(fadeOut, new PropertyPath(Window.OpacityProperty));
-                    var fadeStoryboard = new Storyboard();
-                    fadeStoryboard.Children.Add(fadeOut);
-                    fadeStoryboard.Completed += (s2, e2) =>
-                    {
-                        try
-                        {
-                            splashWindow.Close();
-                        }
-                        catch { }
-                    };
-                    fadeStoryboard.Begin();
-                };
-
-                if (durationInSeconds > 0)
-                {
-                    closeTimer.Start();
-                }
-                else
-                {
-                    // Immediately trigger close if duration is 0
-                    closeTimer.Stop();
-                    var fadeOut = new DoubleAnimation
-                    {
-                        From = 1,
-                        To = 0,
-                        Duration = TimeSpan.FromSeconds(1)
-                    };
-                    Storyboard.SetTarget(fadeOut, splashWindow);
-                    Storyboard.SetTargetProperty(fadeOut, new PropertyPath(Window.OpacityProperty));
-                    var fadeStoryboard = new Storyboard();
-                    fadeStoryboard.Children.Add(fadeOut);
-                    fadeStoryboard.Completed += (s2, e2) =>
-                    {
-                        try
-                        {
-                            splashWindow.Close();
-                        }
-                        catch { }
-                    };
-                    fadeStoryboard.Begin();
-                }
-            });
-        }
-
-        private void ShowSplashScreen(Game game, int durationInSeconds, bool startTimerImmediately)
-        {
-            if (_settings.ExcludedGameIds.Any(id => id.Trim() == game.Id.ToString()))
+            if (args.State != ControllerInputState.Pressed)
             {
                 return;
             }
 
-            string platformName = game.Platforms?.FirstOrDefault()?.Name ?? string.Empty;
-            int duration = _settings.GetDurationForGame(game.Id.ToString(), platformName);
+            // The PS / Guide button means the user wants Playnite, so stop bringing the game to the front.
+            if (args.Button == ControllerInput.Guide)
+            {
+                StopWatching();
+                CloseSplash();
+            }
+            else if (args.Button == ControllerInput.B)
+            {
+                CloseSplash();
+            }
+        }
 
+        private void EndLaunch(Game game)
+        {
+            // When one game replaces another, the old one stops while the new splash is already showing.
+            if (game.Id == _launchedGameId)
+            {
+                StopWatching();
+                CloseSplash();
+            }
+        }
+
+        private void StartWatching(Game game, int processId)
+        {
+            StopWatching();
+            if (!IsAutoSwitchEnabled(game))
+            {
+                return;
+            }
+
+            var options = new WatchOptions
+            {
+                ProcessId = processId,
+                InstallDirectory = GetOwnFolder(game),
+                IgnoredProcesses = _settings.IgnoredProcesses
+            };
+
+            Logger.Info($"Waiting for the window of {game.Name}, process {options.ProcessId}, folder {options.InstallDirectory}");
+            GameWindowWatcher watcher = null;
+            watcher = new GameWindowWatcher(
+                options,
+                message => Logger.Info(message),
+                () => Application.Current.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (watcher == _watcher)
+                    {
+                        OnGameInFront();
+                    }
+                })));
+            _watcher = watcher;
+            watcher.Start();
+        }
+
+        /// <summary>The game's install folder, or null when it also holds other games and so cannot identify this one.</summary>
+        private string GetOwnFolder(Game game)
+        {
+            var folder = ExpandFolder(game);
+            if (folder == null)
+            {
+                return null;
+            }
+
+            var isShared = PlayniteApi.Database.Games.Any(other =>
+                other.Id != game.Id
+                && !string.IsNullOrEmpty(other.InstallDirectory)
+                && ExpandFolder(other)?.StartsWith(folder + "\\", StringComparison.OrdinalIgnoreCase) == true);
+            if (isShared)
+            {
+                Logger.Info($"{folder} also holds other games, so it is not used to find the window of {game.Name}");
+            }
+
+            return isShared ? null : folder;
+        }
+
+        private string ExpandFolder(Game game)
+        {
+            if (string.IsNullOrEmpty(game.InstallDirectory))
+            {
+                return null;
+            }
+
+            // Expanding variables is slow for a whole library, and most folders have none.
+            var folder = game.InstallDirectory.Contains("{")
+                ? PlayniteApi.ExpandGameVariables(game, game.InstallDirectory)
+                : game.InstallDirectory;
+            return string.IsNullOrWhiteSpace(folder) ? null : folder.Trim().Replace('/', '\\').TrimEnd('\\');
+        }
+
+        private void StopWatching()
+        {
+            _watcher?.Cancel();
+            _watcher = null;
+        }
+
+        private bool IsAutoSwitchEnabled(Game game)
+        {
+            return _settings.AutoSwitchToGame
+                && !_settings.NoAutoSwitchGameIds.Any(id => id.Trim() == game.Id.ToString());
+        }
+
+        /// <summary>
+        /// The game has focus. The splash is topmost, so it still covers the game until it fades.
+        /// Runs again for a later window, such as the real game following its launcher, which restarts the delay.
+        /// </summary>
+        private void OnGameInFront()
+        {
+            if (_splashWindow == null)
+            {
+                return;
+            }
+
+            if (_durationElapsed)
+            {
+                // The game arrived, so the limit on waiting for it no longer applies.
+                _splashTimer?.Stop();
+            }
+
+            _gameReady = false;
+            _readyTimer?.Stop();
+            var game = PlayniteApi.Database.Games.Get(_launchedGameId);
+            var delay = game == null ? 0 : _settings.GetGameReadyDelay(game.Id.ToString());
+            if (delay <= 0)
+            {
+                OnGameReady();
+                return;
+            }
+
+            _readyTimer = CreateTimer(TimeSpan.FromSeconds(delay), OnGameReady);
+        }
+
+        private void OnGameReady()
+        {
+            _gameReady = true;
+            if (_durationElapsed || _settings.CloseSplashWhenGameReady)
+            {
+                CloseSplash();
+            }
+        }
+
+        private void OnDurationElapsed(bool canWait)
+        {
+            _durationElapsed = true;
+            if (_readyTimer?.IsEnabled == true)
+            {
+                // The game is in front and its delay is still running.
+                return;
+            }
+
+            // Closing the splash before the game has focus makes Windows activate Playnite instead.
+            if (canWait && !_gameReady && _settings.WaitForGameWindow && _settings.MaxExtraWaitSeconds > 0)
+            {
+                StartTimer(TimeSpan.FromSeconds(_settings.MaxExtraWaitSeconds), CloseSplash);
+            }
+            else
+            {
+                CloseSplash();
+            }
+        }
+
+        private void StartDurationTimer(TimeSpan duration)
+        {
+            if (_splashWindow == null)
+            {
+                return;
+            }
+
+            var game = PlayniteApi.Database.Games.Get(_launchedGameId);
+            var canWait = game != null && IsAutoSwitchEnabled(game);
+            if (duration <= TimeSpan.Zero)
+            {
+                OnDurationElapsed(canWait);
+            }
+            else
+            {
+                StartTimer(duration, () => OnDurationElapsed(canWait));
+            }
+        }
+
+        private void StartTimer(TimeSpan interval, Action action)
+        {
+            _splashTimer?.Stop();
+            _splashTimer = CreateTimer(interval, action);
+        }
+
+        private static DispatcherTimer CreateTimer(TimeSpan interval, Action action)
+        {
+            var timer = new DispatcherTimer { Interval = interval };
+            timer.Tick += (s, e) =>
+            {
+                timer.Stop();
+                action();
+            };
+            timer.Start();
+            return timer;
+        }
+
+        private void CloseSplash()
+        {
+            _splashTimer?.Stop();
+            _splashTimer = null;
+            _readyTimer?.Stop();
+            _readyTimer = null;
+            _inputTimer?.Stop();
+            _inputTimer = null;
+            var window = _splashWindow;
+            _splashWindow = null;
+            if (window == null)
+            {
+                return;
+            }
+
+            var fadeOut = new DoubleAnimation { To = 0, Duration = TimeSpan.FromSeconds(1) };
+            fadeOut.Completed += (s, e) => window.Close();
+            window.BeginAnimation(UIElement.OpacityProperty, fadeOut);
+        }
+
+        private int GetDuration(Game game)
+        {
+            int duration = _settings.GetDurationForGame(game.Id.ToString(), game.Platforms?.FirstOrDefault()?.Name ?? string.Empty);
             if (duration <= 0)
             {
                 duration = _settings.SplashScreenDuration;
-                if (duration <= 0)
-                {
-                    duration = 1;
-                }
+            }
+
+            return Math.Max(duration, 1);
+        }
+
+        /// <summary>Shows the splash for a launch, or for a game that has just closed. False when the game is excluded.</summary>
+        private bool ShowSplashScreen(Game game, bool isLaunch)
+        {
+            if (_settings.ExcludedGameIds.Any(id => id.Trim() == game.Id.ToString()))
+            {
+                return false;
             }
 
             string bgImagePath = game.BackgroundImage;
@@ -188,13 +371,13 @@ namespace SplashAddon
                     {
                         // Use the IsPortable property to correctly determine the base path
                         string playniteDataDir;
-                        if (API.Instance.Paths.IsPortable)
+                        if (PlayniteApi.Paths.IsPortable)
                         {
-                            playniteDataDir = API.Instance.Paths.ApplicationPath;
+                            playniteDataDir = PlayniteApi.Paths.ApplicationPath;
                         }
                         else
                         {
-                            playniteDataDir = API.Instance.Paths.ConfigurationPath;
+                            playniteDataDir = PlayniteApi.Paths.ConfigurationPath;
                         }
 
                         if (!Path.IsPathRooted(bgImagePath))
@@ -218,7 +401,7 @@ namespace SplashAddon
             string logoPath = null;
             try
             {
-                string extraMetadataDir = Path.Combine(Playnite.SDK.API.Instance.Paths.ConfigurationPath, "ExtraMetadata", "Games", game.Id.ToString(), "Logo.png");
+                string extraMetadataDir = Path.Combine(PlayniteApi.Paths.ConfigurationPath, "ExtraMetadata", "Games", game.Id.ToString(), "Logo.png");
                 if (File.Exists(extraMetadataDir))
                     logoPath = extraMetadataDir;
             }
@@ -233,112 +416,105 @@ namespace SplashAddon
                 Background = Brushes.Black,
                 ResizeMode = ResizeMode.NoResize,
                 ShowInTaskbar = false,
-                Opacity = 0
+                // After a game closes, the splash appears at once to cover the desktop, and Playnite keeps the focus.
+                ShowActivated = isLaunch,
+                Opacity = isLaunch ? 0 : 1
             };
-            Image bgImage = null;
-            if (!string.IsNullOrEmpty(resolvedBgPath))
-            {
-                try
-                {
-                    var bitmap = new BitmapImage();
-                    bitmap.BeginInit();
-                    bitmap.UriSource = new Uri(resolvedBgPath, UriKind.RelativeOrAbsolute);
-                    bitmap.CacheOption = BitmapCacheOption.OnLoad;
-                    bitmap.EndInit();
-                    bgImage = new Image { Source = bitmap, Stretch = Stretch.UniformToFill };
-                }
-                catch { }
-            }
-            if (bgImage == null)
-                bgImage = new Image { Stretch = Stretch.UniformToFill };
+            var bgImage = new Image { Stretch = Stretch.UniformToFill };
             Image logoImage = null;
             if (!string.IsNullOrEmpty(logoPath))
             {
-                try
+                logoImage = new Image
                 {
-                    var bitmap = new BitmapImage();
-                    bitmap.BeginInit();
-                    bitmap.UriSource = new Uri(logoPath, UriKind.Absolute);
-                    bitmap.CacheOption = BitmapCacheOption.OnLoad;
-                    bitmap.EndInit();
-                    logoImage = new Image
-                    {
-                        Source = bitmap,
-                        Stretch = Stretch.Uniform,
-                        Width = _settings.LogoSize,
-                        Height = double.NaN, // Using NaN for auto-height
-                        HorizontalAlignment = HorizontalAlignment.Left,
-                        VerticalAlignment = VerticalAlignment.Bottom,
-                        Margin = new Thickness(20, 0, 0, 20)
-                    };
-                }
-                catch { }
+                    Stretch = Stretch.Uniform,
+                    Width = _settings.LogoSize,
+                    Height = double.NaN, // Using NaN for auto-height
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Bottom,
+                    Margin = new Thickness(20, 0, 0, 20)
+                };
             }
             var grid = new Grid();
             grid.Children.Add(bgImage);
             if (logoImage != null)
                 grid.Children.Add(logoImage);
             splashWindow.Content = grid;
-            var storyboard = new Storyboard();
-            var fadeIn = new DoubleAnimation
+            if (isLaunch)
             {
-                From = 0,
-                To = 1,
-                Duration = TimeSpan.FromSeconds(1)
+                splashWindow.Loaded += (s, e) =>
+                {
+                    splashWindow.BeginAnimation(
+                        UIElement.OpacityProperty,
+                        new DoubleAnimation { From = 0, To = 1, Duration = TimeSpan.FromSeconds(1) });
+                };
+            }
+            splashWindow.Closed += (s, e) =>
+            {
+                if (_splashWindow == splashWindow)
+                {
+                    _splashWindow = null;
+                }
             };
-            Storyboard.SetTarget(fadeIn, splashWindow);
-            Storyboard.SetTargetProperty(fadeIn, new PropertyPath(Window.OpacityProperty));
-            storyboard.Children.Add(fadeIn);
 
-            if (startTimerImmediately)
-            {
-                var closeTimer = new System.Windows.Threading.DispatcherTimer
-                {
-                    Interval = TimeSpan.FromSeconds(duration)
-                };
-                closeTimer.Tick += (s, e) =>
-                {
-                    closeTimer.Stop();
-                    var fadeOut = new DoubleAnimation
-                    {
-                        From = 1,
-                        To = 0,
-                        Duration = TimeSpan.FromSeconds(1)
-                    };
-                    Storyboard.SetTarget(fadeOut, splashWindow);
-                    Storyboard.SetTargetProperty(fadeOut, new PropertyPath(Window.OpacityProperty));
-                    var fadeStoryboard = new Storyboard();
-                    fadeStoryboard.Children.Add(fadeOut);
-                    fadeStoryboard.Completed += (s2, e2) =>
-                    {
-                        try
-                        {
-                            splashWindow.Close();
-                        }
-                        catch { }
-                    };
-                    fadeStoryboard.Begin();
-                };
-                splashWindow.Loaded += (s, e) =>
-                {
-                    storyboard.Begin();
-                    closeTimer.Start();
-                };
-            }
-            else
-            {
-                splashWindow.Loaded += (s, e) =>
-                {
-                    storyboard.Begin();
-                };
-            }
-
+            _splashWindow = splashWindow;
             try
             {
                 splashWindow.Show();
-                splashWindow.Activate();
+                if (isLaunch)
+                {
+                    splashWindow.Activate();
+                }
+
+                var pixels = PresentationSource.FromVisual(splashWindow)?.CompositionTarget?.TransformToDevice ?? Matrix.Identity;
+                SplashImageLoader.LoadInto(bgImage, resolvedBgPath, splashWindow.ActualWidth * pixels.M11, splashWindow.ActualHeight * pixels.M22);
+                if (logoImage != null)
+                {
+                    SplashImageLoader.LoadInto(logoImage, logoPath, _settings.LogoSize * pixels.M11, 0);
+                }
             }
-            catch { }
+            catch (Exception e)
+            {
+                Logger.Error(e, "Failed to show the splash screen");
+            }
+
+            ListenForClose(splashWindow);
+            return true;
+        }
+
+        /// <summary>Circle / B, Esc or a click closes the splash. Input is only read, so the game and Playnite still get it.</summary>
+        private void ListenForClose(Window window)
+        {
+            var shown = DateTime.Now;
+            void CloseByUser()
+            {
+                // The press that launched the game must not close its splash.
+                if (window == _splashWindow && (DateTime.Now - shown).TotalSeconds >= InputGraceSeconds)
+                {
+                    CloseSplash();
+                }
+            }
+
+            window.KeyDown += (s, e) =>
+            {
+                if (e.Key == Key.Escape && !e.IsRepeat)
+                {
+                    CloseByUser();
+                }
+            };
+            window.MouseDown += (s, e) => CloseByUser();
+
+            // Playnite can stop reporting buttons while the game has focus, so the controller is also read directly.
+            var controllers = new XInputReader();
+            _inputTimer?.Stop();
+            _inputTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
+            _inputTimer.Tick += (s, e) =>
+            {
+                if (controllers.WasBPressed())
+                {
+                    CloseByUser();
+                }
+            };
+            _inputTimer.Start();
         }
     }
 }
