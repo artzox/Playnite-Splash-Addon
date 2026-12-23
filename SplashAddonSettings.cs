@@ -40,6 +40,7 @@ namespace SplashAddon
         private string _switchKey = string.Empty;
         private bool _chooseController = true;
         private bool _pauseGameInPlaynite = false;
+        private bool _touchKeyboard = false;
         private string _controllerStatus = string.Empty;
 
         // Private fields for logo size
@@ -123,6 +124,9 @@ namespace SplashAddon
 
         [JsonProperty("PauseGameInPlaynite")]
         public bool PauseGameInPlaynite { get => _pauseGameInPlaynite; set => SetValue(ref _pauseGameInPlaynite, value); }
+
+        [JsonProperty("TouchKeyboard")]
+        public bool TouchKeyboard { get => _touchKeyboard; set => SetValue(ref _touchKeyboard, value); }
 
         /// <summary>Result of the "Check controllers" button.</summary>
         [JsonIgnore]

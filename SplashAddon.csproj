@@ -54,6 +54,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="ActivityGuard.cs" />
+    <Compile Include="ControllerActivity.cs" />
     <Compile Include="ControllerChooser.cs" />
     <Compile Include="DialogFocus.cs" />
     <Compile Include="GameWindowWatcher.cs" />
@@ -68,6 +69,8 @@
     <Compile Include="SplashAddon.cs" />
     <Compile Include="SplashAddonMenu.cs" />
     <Compile Include="SplashImageLoader.cs" />
+    <Compile Include="TouchKeyboard.cs" />
+    <Compile Include="TouchKeyboardPointer.cs" />
     <Compile Include="XInputReader.cs" />
     <Compile Include="SplashAddonSettings.cs" />
     <Compile Include="SplashAddonSettingsView.xaml.cs">

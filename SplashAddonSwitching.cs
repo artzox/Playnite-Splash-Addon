@@ -69,6 +69,11 @@ namespace SplashAddon
                 KeepDialogUsable();
             };
             _controllerTimer.Start();
+            if (PlayniteApi.ApplicationInfo.Mode == ApplicationMode.Fullscreen)
+            {
+                TouchKeyboard.Register(() => _settings.TouchKeyboard, _screenSaverKeeper.ReportInput, message => Logger.Info(message));
+            }
+
             if (ReadsWithoutGame)
             {
                 StartGuideReader();
@@ -154,11 +159,12 @@ namespace SplashAddon
 
             var feeder = new PlayniteFeeder(message => Logger.Info(message));
             var guard = new ActivityGuard(Application.Current.Dispatcher, message => Logger.Info(message));
+            var activity = new ControllerActivity();
             _guideReader = new GuideButtonReader(
                 _settings.SwitchKey,
                 OnGuideDown,
                 OnGuideTap,
-                state => OnControllerState(feeder, guard, state),
+                state => OnControllerState(feeder, guard, activity, state),
                 message => Logger.Info(message));
             _guideReader.Start();
         }
@@ -207,8 +213,13 @@ namespace SplashAddon
             ResumeGame();
         }
 
-        private void OnControllerState(PlayniteFeeder feeder, ActivityGuard guard, PadState? state)
+        private void OnControllerState(PlayniteFeeder feeder, ActivityGuard guard, ControllerActivity activity, PadState? state)
         {
+            if (state.HasValue && activity.IsUsed(state.Value))
+            {
+                _screenSaverKeeper.ReportInput();
+            }
+
             var isPlayniteInFront = IsPlayniteInFront();
             if (!isPlayniteInFront)
             {

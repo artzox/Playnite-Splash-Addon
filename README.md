@@ -12,6 +12,7 @@ Works in Desktop and Fullscreen mode.
 - **Flexible timing.** Set one duration for everything, or different ones per platform and per game.
 - **Delay for black screens and intros.** Keep the splash up for a set number of seconds after the game appears.
 - **Switch with the PS / Guide button** (optional). One press goes from the game to Playnite, another one goes back.
+- **Type with the touchpad** (optional). Use the touchpad or the motion sensor of a PlayStation controller on the on-screen keyboard.
 - **Per-game settings** in the right-click menu.
 - **Splash when a game closes** (optional), to cover the way back to Playnite.
 - **Close it early** with Circle / B on a controller, Esc or a mouse click. This only hides the splash. The game keeps starting.
@@ -47,6 +48,7 @@ Open the add-on settings in Playnite and select **Splash Addon**.
 | Use a PlayStation controller in Playnite only while it has no virtual copy | On | For DS4Windows. Prevents double input, and keeps the controller working in Playnite when a game uses it directly or Playnite misses that it was reconnected. Only active together with the setting above. |
 | Pause the game while Playnite is in front | Off | For games that still react to the controller in the background. Works after switching with the PS / Guide button. Not for online games. A game that minimizes itself is not paused. |
 | Keyboard key that does the same | Empty | A key such as `Pause` that counts as the PS / Guide button. |
+| Type on the on-screen keyboard with the touchpad and motion sensor | Off | See [below](#typing-with-the-touchpad). |
 | Use platform-specific timers | Off | Sets a duration for up to 10 platforms. |
 | Game-Specific Durations | Empty | One `DatabaseID:Seconds` per line. |
 | Excluded Game IDs | Empty | Games that never show the splash. |
@@ -72,11 +74,24 @@ The button is read from Xbox-style controllers, from DualSense and DualShock 4 c
 
 Other programs react to the same button. If they get in the way, turn off the Guide button in Steam (Settings > Controller) and in Xbox Game Bar (Windows Settings > Gaming). Playnite's own *Guide button focuses Playnite* is not needed any more.
 
+## Typing with the touchpad
+
+Turn on *Type on the on-screen keyboard with the touchpad and motion sensor* in the settings. It works with DualSense and DualShock 4 controllers on the on-screen keyboard of Fullscreen mode, in any theme.
+
+- **Touchpad:** the touchpad stands for the whole keyboard. Put one or two fingers on it, and each gets a cursor. Press the touchpad to type the letter under the finger you moved last. Cross types the highlighted letter too.
+- **Motion sensor:** press L3 and turn the controller to move a single cursor. Press the touchpad or Cross to type. L3, the D-pad or the left stick turns it off.
+
+The controller itself has to be readable, which **Check controllers** in the settings shows. If it is hidden by HidHide, see [above](#switching-with-the-ps--guide-button). Over Bluetooth, a controller only sends its touchpad once a program such as DS4Windows has asked for it.
+
+While a finger is on the touchpad, the keyboard ignores the mouse, because DS4Windows can use the touchpad as one.
+
 ## Controllers
 
 Circle / B is read from Xbox-style (XInput) controllers, and from any controller through Playnite while Playnite reports its buttons. A PlayStation controller also works through a tool such as DS4Windows. If that tool switches the controller to native DualSense mode for a game, the button may stop closing the splash, but the splash still closes by itself.
 
 The add-on only reads the controller, so Playnite and the game receive the same button press.
+
+The [ScreenSaver](https://github.com/cnapolit/ScreenSaver) add-on doesn't notice a PlayStation controller by itself. Splash Addon tells it when one is used, so the screen saver stays off while you navigate or type. Outside the on-screen keyboard, stick movement only counts while *Switch between the game and Playnite with the PS / Guide button* and *Use a PlayStation controller in Playnite only while it has no virtual copy* are on. Buttons always count.
 
 ## Troubleshooting
 
