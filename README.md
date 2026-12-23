@@ -2,20 +2,31 @@
 
 Shows a full-screen splash screen when you start a game, using the game's background and logo. It covers the desktop, launchers and black screens while the game loads, then brings the game to the front and fades out.
 
-Works in Desktop and Fullscreen mode.
+It can also switch between the game and Playnite with the PS / Guide button, and lets you type with the touchpad of a PlayStation controller.
+
+Works in Desktop and Fullscreen mode. Touchpad typing is for Fullscreen mode.
 
 ## Features
+
+### Splash screen
 
 - **Your own artwork.** The splash uses the background from your Playnite library, and the game's logo if you have one.
 - **Switches to the game by itself.** When the game's window appears, it gets focus behind the splash, so you don't end up back in Playnite when the splash closes.
 - **Waits for slow games.** The splash can stay up past its duration until the game's window appears.
 - **Flexible timing.** Set one duration for everything, or different ones per platform and per game.
 - **Delay for black screens and intros.** Keep the splash up for a set number of seconds after the game appears.
-- **Switch with the PS / Guide button** (optional). One press goes from the game to Playnite, another one goes back.
-- **Type with the touchpad** (optional). Use the touchpad or the motion sensor of a PlayStation controller on the on-screen keyboard.
 - **Per-game settings** in the right-click menu.
 - **Splash when a game closes** (optional), to cover the way back to Playnite.
 - **Close it early** with Circle / B on a controller, Esc or a mouse click. This only hides the splash. The game keeps starting.
+
+### Controller
+
+- **[Switch with the PS / Guide button](#switching-with-the-ps--guide-button)** (optional). One press goes from the game to Playnite, another one goes back. It also works in games that use a DualSense directly, and a keyboard key can do the same.
+- **Pause the game while Playnite is in front** (optional), for games that still react to the controller in the background.
+- **No double input with DS4Windows.** With PS / Guide button switching on, Playnite uses either the PlayStation controller or its virtual copy, never both.
+- **[Type with the touchpad](#typing-with-the-touchpad)** (optional). Each finger on the touchpad of a DualSense or DualShock 4 gets a cursor on the on-screen keyboard. You can also point at the letters with the motion sensor.
+- **[Keeps the ScreenSaver add-on away](#controllers)** while you use a PlayStation controller in Playnite.
+- **Check controllers** in the settings shows which controllers the add-on can read.
 
 ## Installation
 
