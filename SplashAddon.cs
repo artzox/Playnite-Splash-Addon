@@ -39,11 +39,14 @@ namespace SplashAddon
         private DispatcherTimer _readyTimer;
         private DispatcherTimer _inputTimer;
 
+        private readonly ScreenSaverKeeper _screenSaverKeeper;
+
         public override Guid Id { get; } = Guid.Parse("550e8400-e29b-41d4-a716-446655440000");
 
         public SplashAddonPlugin(IPlayniteAPI api) : base(api)
         {
             _settings = LoadPluginSettings<SplashAddonSettings>() ?? new SplashAddonSettings();
+            _screenSaverKeeper = new ScreenSaverKeeper(() => PlayniteApi.Addons.Plugins, message => Logger.Info(message));
             Properties = new GenericPluginProperties
             {
                 HasSettings = true
@@ -131,6 +134,8 @@ namespace SplashAddon
             {
                 return;
             }
+
+            _screenSaverKeeper.ReportInput();
 
             // The PS / Guide button means the user wants Playnite, so stop bringing the game to the front.
             if (args.Button == ControllerInput.Guide)
